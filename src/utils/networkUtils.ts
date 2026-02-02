@@ -8,7 +8,7 @@ export const checkBackendConnection = async (): Promise<{
     status?: number;
     error?: string;
 }> => {
-    const ngrokUrl = API_CONFIG.BASE_URL.replace('/api', '');
+    const baseUrl = API_CONFIG.BASE_URL.replace('/api', '');
     
     // Test 1: Check network connectivity first
     try {
@@ -30,15 +30,14 @@ export const checkBackendConnection = async (): Promise<{
     
     // Test 2: Basic connectivity test
     try {
-        console.log('🔍 Testing basic connectivity to ngrok...');
+        console.log('🔍 Testing basic connectivity to server...');
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 10000); // Reduced to 10 seconds
+        const timeoutId = setTimeout(() => controller.abort(), 10000);
         
-        const response = await fetch(ngrokUrl, {
+        const response = await fetch(baseUrl, {
             method: 'HEAD',
             signal: controller.signal,
             headers: {
-                'ngrok-skip-browser-warning': 'true',
                 'User-Agent': 'TiketEventApp/1.0',
                 'Accept': '*/*',
             },
@@ -58,13 +57,12 @@ export const checkBackendConnection = async (): Promise<{
     try {
         console.log('🔍 Testing API endpoint...');
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 10000); // Reduced to 10 seconds
+        const timeoutId = setTimeout(() => controller.abort(), 10000);
         
         const response = await fetch(`${API_CONFIG.BASE_URL}/test`, {
             method: 'GET',
             signal: controller.signal,
             headers: {
-                'ngrok-skip-browser-warning': 'true',
                 'User-Agent': 'TiketEventApp/1.0',
                 'Accept': 'application/json',
             },

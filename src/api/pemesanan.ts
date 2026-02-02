@@ -23,7 +23,6 @@ export const pemesananApi = {
                 {
                     timeout: 30000, // 30 second timeout
                     headers: {
-                        'ngrok-skip-browser-warning': 'true',
                         'User-Agent': 'TiketEventApp/1.0',
                     }
                 }
@@ -124,10 +123,9 @@ export const pemesananApi = {
             {
                 headers: {
                     'Content-Type': 'multipart/form-data',
-                    'ngrok-skip-browser-warning': 'true', // Penting untuk ngrok
                     'User-Agent': 'TiketEventApp/1.0',
                 },
-                timeout: 120000, // 2 menit untuk ngrok yang bisa lambat
+                timeout: 120000, // 2 menit untuk upload yang bisa lambat
             }
         );
         return response.data.data;
@@ -243,7 +241,6 @@ export const pemesananApi = {
                 {}, // Empty body for cancel request
                 {
                     headers: {
-                        'ngrok-skip-browser-warning': 'true',
                         'User-Agent': 'TiketEventApp/1.0',
                     },
                     timeout: 10000, // 10 seconds timeout for cancel operation
@@ -306,7 +303,7 @@ export const pemesananApi = {
                 if (error.code === 'ECONNABORTED') {
                     throw new Error('Koneksi timeout. Pembatalan membutuhkan waktu terlalu lama. Silakan periksa koneksi internet dan coba lagi.');
                 } else {
-                    throw new Error('Tidak dapat terhubung ke server. Kemungkinan:\n• Koneksi internet bermasalah\n• Server sedang down\n• ngrok tunnel expired\n\nPeriksa koneksi dan coba lagi.');
+                    throw new Error('Tidak dapat terhubung ke server. Kemungkinan:\n• Koneksi internet bermasalah\n• Server sedang down\n• Masalah jaringan\n\nPeriksa koneksi dan coba lagi.');
                 }
             } else {
                 throw new Error(error.message || 'Terjadi kesalahan tidak terduga. Silakan coba lagi.');

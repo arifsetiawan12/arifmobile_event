@@ -49,7 +49,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
                         headers: {
                             'Authorization': `Bearer ${token}`,
                             'Accept': 'application/json',
-                            'ngrok-skip-browser-warning': 'true',
                             'User-Agent': 'TiketEventApp/1.0',
                         },
                     });

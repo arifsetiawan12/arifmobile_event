@@ -11,8 +11,7 @@ const apiClient: AxiosInstance = axios.create({
     headers: {
         // DON'T set Content-Type here - will be handled in request interceptor
         'Accept': 'application/json',
-        'ngrok-skip-browser-warning': 'true', // Skip ngrok browser warning
-        'User-Agent': 'TiketEventApp/1.0', // Custom user agent
+        'User-Agent': 'TiketEventApp/1.0',
     },
     // React Native specific configuration
     transformRequest: [(data, headers) => {
@@ -54,9 +53,6 @@ apiClient.interceptors.request.use(
                 // 2. Let axios set multipart/form-data with boundary
                 delete config.headers['Content-Type'];
                 
-                // Add ngrok header for uploads
-                config.headers['ngrok-skip-browser-warning'] = 'true';
-                
                 console.log('📤 FormData Upload Request:', {
                     method: config.method?.toUpperCase(),
                     url: config.url,
@@ -70,7 +66,6 @@ apiClient.interceptors.request.use(
             } else {
                 // For regular JSON requests
                 config.headers['Content-Type'] = 'application/json';
-                config.headers['ngrok-skip-browser-warning'] = 'true';
                 
                 console.log('📤 JSON Request:', {
                     method: config.method?.toUpperCase(),
@@ -128,7 +123,7 @@ apiClient.interceptors.response.use(
             console.error('Error Message:', error.message);
             console.error('Kemungkinan penyebab:');
             console.error('  • Backend tidak jalan');
-            console.error('  • URL salah atau ngrok mati');
+            console.error('  • URL salah atau server mati');
             console.error('  • Timeout (file terlalu besar)');
             console.error('  • Koneksi internet bermasalah');
         } else {

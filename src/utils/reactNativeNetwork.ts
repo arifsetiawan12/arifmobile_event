@@ -123,7 +123,6 @@ export const reactNativeUploadFetch = async (
             headers: {
                 'Accept': 'application/json',
                 'Authorization': `Bearer ${token}`,
-                'ngrok-skip-browser-warning': 'true',
                 'User-Agent': 'TiketEventApp/1.0',
                 // Don't set Content-Type for FormData in React Native
             },
@@ -166,18 +165,20 @@ export const testReactNativeConnectivity = async (): Promise<{
     details: string;
     suggestions: string[];
 }> => {
+    const baseUrl = API_CONFIG.BASE_URL.replace('/api', '');
+    
     const tests = [
         {
             name: 'Google DNS',
             url: 'https://dns.google',
         },
         {
-            name: 'Ngrok Server',
-            url: 'https://nonportable-anika-supereminently.ngrok-free.dev',
+            name: 'Production Server',
+            url: baseUrl,
         },
         {
             name: 'API Test',
-            url: 'https://nonportable-anika-supereminently.ngrok-free.dev/api/test',
+            url: `${API_CONFIG.BASE_URL}/test`,
         },
     ];
     

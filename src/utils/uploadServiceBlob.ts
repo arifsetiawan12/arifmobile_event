@@ -61,7 +61,6 @@ export const uploadFileWithBlob = async (
             {
                 'Authorization': `Bearer ${token}`,
                 'Accept': 'application/json',
-                'ngrok-skip-browser-warning': 'true',
                 'Content-Type': 'multipart/form-data',
             },
             [

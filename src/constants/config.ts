@@ -1,14 +1,14 @@
 // API Configuration
 export const API_CONFIG = {
-    // ngrok URL - pastikan tanpa trailing slash
-    BASE_URL: 'https://nonportable-anika-supereminently.ngrok-free.dev/api',
+    // Production API URL
+    BASE_URL: 'https://apotekrostie.web.id/api',
     TIMEOUT: 60000, // 60 seconds - increased for better reliability with uploads
     
     // React Native specific network configuration
     NETWORK_CONFIG: {
         // Retry configuration
         MAX_RETRIES: 3,
-        RETRY_DELAY: 1000, // 1 second - reduced from 2 seconds
+        RETRY_DELAY: 1000, // 1 second
         
         // Connection timeout
         CONNECTION_TIMEOUT: 10000, // 10 seconds - optimized for mobile
@@ -19,7 +19,6 @@ export const API_CONFIG = {
         // Headers for React Native
         DEFAULT_HEADERS: {
             'Accept': 'application/json',
-            'ngrok-skip-browser-warning': 'true',
             'User-Agent': 'TiketEventApp/1.0',
             'Cache-Control': 'no-cache',
             'X-Requested-With': 'XMLHttpRequest',

@@ -101,30 +101,6 @@ const MyTicketsScreen: React.FC<MyTicketsScreenProps> = ({ navigation, route }) 
             console.log('=== LOADING TICKETS DEBUG ===');
             console.log('User authenticated:', isAuthenticated);
             console.log('User data:', user);
-            console.log('API Base URL:', 'https://nonportable-anika-supereminently.ngrok-free.dev/api');
-            
-            // Test basic connectivity first
-            try {
-                console.log('🧪 Testing basic API connectivity...');
-                const response = await fetch('https://nonportable-anika-supereminently.ngrok-free.dev/api/test', {
-                    method: 'GET',
-                    headers: {
-                        'Accept': 'application/json',
-                        'Content-Type': 'application/json',
-                        'ngrok-skip-browser-warning': 'true',
-                        'ngrok-skip-browser-warning': 'true',
-                    },
-                });
-                
-                if (response.ok) {
-                    const data = await response.json();
-                    console.log('✅ Basic API test successful:', data);
-                } else {
-                    console.log('❌ Basic API test failed:', response.status, response.statusText);
-                }
-            } catch (connectError) {
-                console.error('❌ Basic connectivity test failed:', connectError);
-            }
             
             console.log('Calling tiketApi.getMyTickets()...');
             const tickets = await tiketApi.getMyTickets();
@@ -788,108 +764,19 @@ const MyTicketsScreen: React.FC<MyTicketsScreenProps> = ({ navigation, route }) 
                                     console.log('- Context isAuthenticated:', isAuthenticated);
                                     console.log('- Context user:', user);
                                     
-                                    // Test API connectivity
-                                    console.log('🧪 Testing API connectivity...');
-                                    const response = await fetch('https://nonportable-anika-supereminently.ngrok-free.dev/api/test', {
-                                        method: 'GET',
-                                        headers: {
-                                            'Accept': 'application/json',
-                                            'Content-Type': 'application/json',
-                                            'ngrok-skip-browser-warning': 'true',
-                                            'ngrok-skip-browser-warning': 'true',
-                                        },
-                                    });
-                                    
-                                    if (response.ok) {
-                                        const data = await response.json();
-                                        console.log('✅ Basic API test successful:', data);
-                                        
-                                        // Test authenticated endpoint if we have a token
-                                        if (token) {
-                                            console.log('🔐 Testing authenticated endpoint...');
-                                            try {
-                                                const authResponse = await fetch('https://nonportable-anika-supereminently.ngrok-free.dev/api/test-auth', {
-                                                    method: 'GET',
-                                                    headers: {
-                                                        'Accept': 'application/json',
-                                                        'Content-Type': 'application/json',
-                                                        'ngrok-skip-browser-warning': 'true',
-                                                        'Authorization': `Bearer ${token}`,
-                                                        'ngrok-skip-browser-warning': 'true',
-                                                    },
-                                                });
-                                                
-                                                if (authResponse.ok) {
-                                                    const authData = await authResponse.json();
-                                                    console.log('✅ Auth test successful:', authData);
-                                                    
-                                                    Alert.alert(
-                                                        'Debug: Sistem Normal ✅',
-                                                        `Koneksi dan autentikasi berfungsi normal!\n\n` +
-                                                        `User: ${user?.name || 'Unknown'}\n` +
-                                                        `Email: ${user?.email || 'Unknown'}\n` +
-                                                        `Authenticated: ${isAuthenticated}\n` +
-                                                        `Tickets: ${tickets.length}\n\n` +
-                                                        `Status: Tidak ada tiket karena:\n` +
-                                                        `• Database kosong (data dihapus)\n` +
-                                                        `• Belum pernah pesan tiket\n` +
-                                                        `• Pembayaran belum disetujui admin\n\n` +
-                                                        `Solusi: Pesan tiket baru atau tunggu konfirmasi admin.`
-                                                    );
-                                                } else {
-                                                    console.log('❌ Auth test failed:', authResponse.status);
-                                                    Alert.alert(
-                                                        'Debug: Masalah Autentikasi ⚠️',
-                                                        `API berfungsi tapi autentikasi bermasalah!\n\n` +
-                                                        `Status: ${authResponse.status}\n` +
-                                                        `Token mungkin expired atau invalid.\n\n` +
-                                                        `Solusi: Login ulang untuk mendapatkan token baru.`
-                                                    );
-                                                }
-                                            } catch (authError: any) {
-                                                console.error('Auth test error:', authError);
-                                                Alert.alert(
-                                                    'Debug: Error Autentikasi ❌',
-                                                    `Test autentikasi gagal!\n\n` +
-                                                    `Error: ${authError.message}\n\n` +
-                                                    `Kemungkinan:\n` +
-                                                    `• Token rusak\n` +
-                                                    `• Endpoint auth tidak tersedia\n` +
-                                                    `• Masalah jaringan`
-                                                );
-                                            }
-                                        } else {
-                                            Alert.alert(
-                                                'Debug: Tidak Ada Token ⚠️',
-                                                `API berfungsi tapi tidak ada token autentikasi!\n\n` +
-                                                `User belum login atau token hilang.\n\n` +
-                                                `Solusi: Login untuk mendapatkan akses ke tiket.`
-                                            );
-                                        }
-                                    } else {
-                                        console.log('❌ API test failed:', response.status);
-                                        Alert.alert(
-                                            'Debug: API Bermasalah ❌',
-                                            `Backend API tidak merespons!\n\n` +
-                                            `Status: ${response.status}\n\n` +
-                                            `Kemungkinan masalah:\n` +
-                                            `• Backend server mati\n` +
-                                            `• ngrok URL expired\n` +
-                                            `• Masalah jaringan\n` +
-                                            `• Server overload`
-                                        );
-                                    }
+                                    Alert.alert(
+                                        'Debug Info',
+                                        `User: ${user?.name || 'Unknown'}\n` +
+                                        `Email: ${user?.email || 'Unknown'}\n` +
+                                        `Authenticated: ${isAuthenticated}\n` +
+                                        `Tickets: ${tickets.length}\n\n` +
+                                        `Status: ${tickets.length === 0 ? 'Tidak ada tiket' : 'Ada tiket'}`
+                                    );
                                 } catch (debugError: any) {
                                     console.error('🚨 Debug test failed:', debugError);
                                     Alert.alert(
-                                        'Debug: Koneksi Gagal ❌',
-                                        `Tidak dapat terhubung ke backend!\n\n` +
-                                        `Error: ${debugError.message}\n\n` +
-                                        `Kemungkinan masalah:\n` +
-                                        `• Backend server tidak berjalan\n` +
-                                        `• ngrok URL berubah/expired\n` +
-                                        `• Firewall memblokir koneksi\n` +
-                                        `• Masalah jaringan internet`
+                                        'Debug Error',
+                                        `Error: ${debugError.message}`
                                     );
                                 }
                             }}

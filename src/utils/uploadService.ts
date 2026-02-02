@@ -65,7 +65,6 @@ export const uploadFileWithFetch = async (
         console.log('- Headers:', {
             'Authorization': `Bearer ${token.substring(0, 20)}...`,
             'Accept': 'application/json',
-            'ngrok-skip-browser-warning': 'true',
         });
         console.log('- Body: FormData with file');
         
@@ -74,7 +73,6 @@ export const uploadFileWithFetch = async (
             headers: {
                 'Authorization': `Bearer ${token}`,
                 'Accept': 'application/json',
-                'ngrok-skip-browser-warning': 'true',
                 // DON'T set Content-Type - let fetch handle it for FormData
             },
             body: formData,

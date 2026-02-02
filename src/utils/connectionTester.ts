@@ -37,7 +37,6 @@ export const testApiEndpoint = async (endpoint: string): Promise<{
             method: 'GET',
             signal: controller.signal,
             headers: {
-                'ngrok-skip-browser-warning': 'true',
                 'User-Agent': 'TiketEventApp/1.0',
                 'Accept': 'application/json',
             },
