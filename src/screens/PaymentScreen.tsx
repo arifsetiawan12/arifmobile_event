@@ -220,7 +220,7 @@ const PaymentScreen: React.FC<PaymentScreenProps> = ({ navigation, route }) => {
                             Jumlah: {orderData.jumlah_tiket} tiket
                         </Text>
                         <Text style={styles.orderDetail}>
-                            Total: {formatPrice(orderData.total_harga)}
+                            Total: {formatPrice(Number(orderData.total_harga) || 0)}
                         </Text>
                         <Text style={styles.orderDetail}>
                             Status: {orderData.status_pembayaran}

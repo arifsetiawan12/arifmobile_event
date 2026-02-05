@@ -101,42 +101,17 @@ const MyOrdersScreen: React.FC<MyOrdersScreenProps> = ({ navigation }) => {
                 });
             });
             
-            // Perbaiki harga untuk setiap order dan map status
+            // Gunakan data dari API apa adanya - total_harga dari backend adalah sumber kebenaran (sesuai payment)
             const fixedOrders = orders.map(order => {
                 let fixedOrder = { ...order };
                 
                 // Map status_pembayaran to status for UI consistency
                 fixedOrder.status = order.status_pembayaran;
                 
-                // Fix total_harga calculation to use correct pricing hierarchy
-                if (order.jumlah_tiket) {
-                    let correctPrice = 0;
-                    
-                    // Priority 1: Use kategoriTiket.harga (most specific)
-                    if (order.kategoriTiket?.harga && order.kategoriTiket.harga > 0) {
-                        correctPrice = typeof order.kategoriTiket.harga === 'string' ? 
-                                      parseFloat(order.kategoriTiket.harga) : 
-                                      order.kategoriTiket.harga;
-                        console.log('✅ MyOrdersScreen: Using kategoriTiket.harga:', correctPrice);
-                    }
-                    // Priority 2: Use event.harga_tiket (fallback)
-                    else if (order.event?.harga_tiket && order.event.harga_tiket > 0) {
-                        correctPrice = typeof order.event.harga_tiket === 'string' ? 
-                                      parseFloat(order.event.harga_tiket) : 
-                                      order.event.harga_tiket;
-                        console.log('⚠️ MyOrdersScreen: Using event.harga_tiket (fallback):', correctPrice);
-                    }
-                    // Priority 3: Keep original total_harga if no price sources available
-                    else {
-                        console.log('ℹ️ MyOrdersScreen: No price sources available, keeping original total_harga');
-                    }
-                    
-                    // Only update total_harga if we found a valid price
-                    if (correctPrice > 0) {
-                        const correctTotalHarga = correctPrice * order.jumlah_tiket;
-                        console.log('💰 MyOrdersScreen: Corrected total_harga:', correctTotalHarga, '(', correctPrice, 'x', order.jumlah_tiket, ')');
-                        fixedOrder.total_harga = correctTotalHarga;
-                    }
+                // Jangan timpa total_harga: pakai total_harga dari API (sama dengan yang disimpan saat order dibuat di backend)
+                // Backend: total_harga = kategori->harga * jumlah_tiket. Ini yang harus user bayar.
+                if (typeof fixedOrder.total_harga === 'string') {
+                    fixedOrder.total_harga = parseFloat(fixedOrder.total_harga);
                 }
                 
                 // Pastikan ada kategori tiket default jika tidak ada

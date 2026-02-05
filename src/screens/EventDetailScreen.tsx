@@ -14,11 +14,12 @@ import {
 import LinearGradient from 'react-native-linear-gradient';
 import { eventApi } from '../api/event';
 import { pemesananApi } from '../api/pemesanan';
+import { kategoriTiketApi } from '../api/kategoriTiket';
 import { API_CONFIG } from '../constants/config';
 import { getNetworkErrorMessage } from '../utils/networkUtils';
 import BookingConfirmationModal from '../components/BookingConfirmationModal';
 import BookingSuccessModal from '../components/BookingSuccessModal';
-import type { Event } from '../types';
+import type { Event, KategoriTiket } from '../types';
 
 const { height } = Dimensions.get('window');
 
@@ -38,6 +39,8 @@ const EventDetailScreen: React.FC<EventDetailScreenProps> = ({ navigation, route
     const [showSuccessModal, setShowSuccessModal] = useState(false);
     const [bookingCode, setBookingCode] = useState('');
     const [currentPemesananId, setCurrentPemesananId] = useState<number | null>(null);
+    const [kategoriTikets, setKategoriTikets] = useState<KategoriTiket[]>([]);
+    const [selectedKategori, setSelectedKategori] = useState<KategoriTiket | null>(null);
 
     useEffect(() => {
         loadEventDetail();
@@ -48,15 +51,23 @@ const EventDetailScreen: React.FC<EventDetailScreenProps> = ({ navigation, route
             setLoading(true);
             const eventData = await eventApi.getById(eventId);
             setEvent(eventData);
-            
-            // No kategori tiket functionality - use main event price only
+            setSelectedKategori(null);
+            try {
+                const kategoris = await kategoriTiketApi.getByEvent(eventId);
+                setKategoriTikets(kategoris || []);
+                if (kategoris && kategoris.length > 0) {
+                    setSelectedKategori(kategoris[0]);
+                }
+            } catch (_) {
+                setKategoriTikets([]);
+            }
         } catch (error: any) {
             console.error('Error loading event:', error);
-            
+
             const errorMessage = getNetworkErrorMessage(error);
-            
+
             Alert.alert(
-                'Error', 
+                'Error',
                 errorMessage,
                 [
                     {
@@ -77,7 +88,7 @@ const EventDetailScreen: React.FC<EventDetailScreenProps> = ({ navigation, route
 
     const handleOrder = async () => {
         if (!event) return;
-        
+
         if (event.status !== 'open') {
             Alert.alert('Tidak Tersedia', 'Event ini sudah tidak tersedia untuk pemesanan');
             return;
@@ -92,18 +103,20 @@ const EventDetailScreen: React.FC<EventDetailScreenProps> = ({ navigation, route
 
         setBooking(true);
         try {
-            const totalHarga = event.harga_tiket * quantity;
+            const kategoriId = selectedKategori ? selectedKategori.id : 1;
+            const hargaPerTiket = selectedKategori ? selectedKategori.harga : event.harga_tiket;
+            const totalHarga = hargaPerTiket * quantity;
             console.log('Debug Booking:', {
-                harga_tiket: event.harga_tiket,
+                kategori_tiket_id: kategoriId,
+                harga_per_tiket: hargaPerTiket,
                 quantity: quantity,
                 total_harga: totalHarga
             });
-            
+
             const bookingData = {
                 event_id: event.id,
-                kategori_tiket_id: 1, // Use default kategori tiket ID
+                kategori_tiket_id: kategoriId,
                 jumlah_tiket: quantity,
-                total_harga: totalHarga, // Pastikan total harga benar
             };
 
             console.log('🚀 Sending booking request:', bookingData);
@@ -122,36 +135,37 @@ const EventDetailScreen: React.FC<EventDetailScreenProps> = ({ navigation, route
                 message: error.message,
                 code: error.code
             });
-            
+
             // Enhanced error handling for booking
             if (error.response?.status === 500) {
                 // Check if this might be a successful booking with response error
                 console.log('🔍 Server error detected, checking if booking was actually successful...');
-                
+
                 try {
                     // Wait a moment for database to sync
                     await new Promise(resolve => setTimeout(resolve, 2000)); // Increased to 2 seconds
-                    
+
                     // Try to get recent orders to see if booking was created
                     const orders = await pemesananApi.getMyOrders();
                     console.log('📋 Recent orders:', orders);
-                    
+
                     // Look for a recent order with matching event_id and total_harga
-                    const recentOrder = orders.find(order => 
-                        order.event_id === event.id && 
-                        Math.abs(order.total_harga - (event.harga_tiket * quantity)) < 1 && // Allow small rounding differences
+                    const expectedTotal = (selectedKategori ? selectedKategori.harga : event.harga_tiket) * quantity;
+                    const recentOrder = orders.find(order =>
+                        order.event_id === event.id &&
+                        Math.abs((order.total_harga || 0) - expectedTotal) < 1 &&
                         // Check if created within last 60 seconds (increased window)
                         new Date(order.created_at).getTime() > (Date.now() - 60000)
                     );
-                    
+
                     if (recentOrder) {
                         console.log('✅ Found recent matching order, booking was successful:', recentOrder);
-                        
+
                         // Show success modal with the found order
                         setBookingCode(recentOrder.kode_booking);
                         setCurrentPemesananId(recentOrder.id);
                         setShowSuccessModal(true);
-                        
+
                         // Show info about the server error but successful booking
                         setTimeout(() => {
                             Alert.alert(
@@ -160,13 +174,13 @@ const EventDetailScreen: React.FC<EventDetailScreenProps> = ({ navigation, route
                                 [{ text: 'OK' }]
                             );
                         }, 500);
-                        
+
                         return; // Exit successfully
                     } else {
                         console.log('❌ No recent matching order found');
                         console.log('Search criteria:', {
                             event_id: event.id,
-                            expected_total: event.harga_tiket * quantity,
+                            expected_total: expectedTotal,
                             time_window: '60 seconds',
                             orders_found: orders.length
                         });
@@ -174,7 +188,7 @@ const EventDetailScreen: React.FC<EventDetailScreenProps> = ({ navigation, route
                 } catch (checkError: any) {
                     console.error('❌ Error checking recent orders:', checkError);
                 }
-                
+
                 // If no recent order found, show server error with better options
                 Alert.alert(
                     'Server Bermasalah',
@@ -322,12 +336,13 @@ const EventDetailScreen: React.FC<EventDetailScreenProps> = ({ navigation, route
         return null;
     }
 
-    const totalPrice = event.harga_tiket * quantity;
+    const pricePerTicket = selectedKategori ? selectedKategori.harga : event.harga_tiket;
+    const totalPrice = pricePerTicket * quantity;
 
     return (
         <View style={styles.container}>
             <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
-            
+
             {/* Animated Header */}
             <Animated.View style={[styles.animatedHeader, { opacity: headerOpacity }]}>
                 <LinearGradient
@@ -377,7 +392,7 @@ const EventDetailScreen: React.FC<EventDetailScreenProps> = ({ navigation, route
                             <Text style={styles.heroPlaceholderText}>Event Image</Text>
                         </LinearGradient>
                     )}
-                    
+
                     {/* Floating Header Controls */}
                     <View style={styles.floatingControls}>
                         <TouchableOpacity
@@ -395,17 +410,17 @@ const EventDetailScreen: React.FC<EventDetailScreenProps> = ({ navigation, route
                     <View style={styles.statusBadgeContainer}>
                         <LinearGradient
                             colors={
-                                event.status === 'open' 
+                                event.status === 'open'
                                     ? ['#4CAF50', '#66BB6A']
                                     : event.status === 'closed'
-                                    ? ['#FF9800', '#FFB74D']
-                                    : ['#F44336', '#EF5350']
+                                        ? ['#FF9800', '#FFB74D']
+                                        : ['#F44336', '#EF5350']
                             }
                             style={styles.statusBadge}
                         >
                             <Text style={styles.statusText}>
-                                {event.status === 'open' ? '🔥 Tersedia' : 
-                                 event.status === 'closed' ? '⏰ Tutup' : '❌ Dibatalkan'}
+                                {event.status === 'open' ? '🔥 Tersedia' :
+                                    event.status === 'closed' ? '⏰ Tutup' : '❌ Dibatalkan'}
                             </Text>
                         </LinearGradient>
                     </View>
@@ -473,6 +488,84 @@ const EventDetailScreen: React.FC<EventDetailScreenProps> = ({ navigation, route
                     </View>
                 </View>
 
+                {/* Category Selection Section */}
+                {kategoriTikets.length > 0 && (
+                    <View style={styles.categorySection}>
+                        <Text style={styles.sectionTitle}>🎟️ Pilih Kategori Tiket</Text>
+                        <View style={styles.categoryContainer}>
+                            {kategoriTikets.map((kategori) => {
+                                const isSelected = selectedKategori?.id === kategori.id;
+                                return (
+                                    <TouchableOpacity
+                                        key={kategori.id}
+                                        style={[
+                                            styles.categoryCard,
+                                            isSelected && styles.categoryCardSelected
+                                        ]}
+                                        onPress={() => setSelectedKategori(kategori)}
+                                        activeOpacity={0.7}
+                                    >
+                                        {isSelected && (
+                                            <LinearGradient
+                                                colors={['#667eea', '#764ba2']}
+                                                style={styles.categoryCardGradient}
+                                            >
+                                                <View style={styles.categoryCardContent}>
+                                                    <View style={styles.categoryHeader}>
+                                                        <View style={styles.categoryTitleRow}>
+                                                            <Text style={styles.categoryNameSelected}>
+                                                                {kategori.nama_kategori}
+                                                            </Text>
+                                                            <View style={styles.selectedBadge}>
+                                                                <Text style={styles.selectedBadgeText}>✓</Text>
+                                                            </View>
+                                                        </View>
+                                                        <Text style={styles.categoryPriceSelected}>
+                                                            {formatPrice(kategori.harga)}
+                                                        </Text>
+                                                    </View>
+                                                    <View style={styles.categoryInfo}>
+                                                        <Text style={styles.categoryQuotaSelected}>
+                                                            📊 Kuota: {kategori.kuota} tiket
+                                                        </Text>
+                                                        {kategori.benefit && (
+                                                            <Text style={styles.categoryBenefitSelected} numberOfLines={2}>
+                                                                ✨ {kategori.benefit}
+                                                            </Text>
+                                                        )}
+                                                    </View>
+                                                </View>
+                                            </LinearGradient>
+                                        )}
+                                        {!isSelected && (
+                                            <View style={styles.categoryCardContent}>
+                                                <View style={styles.categoryHeader}>
+                                                    <Text style={styles.categoryName}>
+                                                        {kategori.nama_kategori}
+                                                    </Text>
+                                                    <Text style={styles.categoryPrice}>
+                                                        {formatPrice(kategori.harga)}
+                                                    </Text>
+                                                </View>
+                                                <View style={styles.categoryInfo}>
+                                                    <Text style={styles.categoryQuota}>
+                                                        📊 Kuota: {kategori.kuota} tiket
+                                                    </Text>
+                                                    {kategori.benefit && (
+                                                        <Text style={styles.categoryBenefit} numberOfLines={2}>
+                                                            ✨ {kategori.benefit}
+                                                        </Text>
+                                                    )}
+                                                </View>
+                                            </View>
+                                        )}
+                                    </TouchableOpacity>
+                                );
+                            })}
+                        </View>
+                    </View>
+                )}
+
                 {/* Main Price Section */}
                 <View style={styles.priceSection}>
                     <Text style={styles.sectionTitle}>💰 Harga Tiket</Text>
@@ -480,7 +573,10 @@ const EventDetailScreen: React.FC<EventDetailScreenProps> = ({ navigation, route
                         colors={['#667eea', '#764ba2']}
                         style={styles.priceCard}
                     >
-                        <Text style={styles.mainPrice}>{formatPrice(event.harga_tiket)}</Text>
+                        {selectedKategori && (
+                            <Text style={styles.kategoriLabel}>{selectedKategori.nama_kategori}</Text>
+                        )}
+                        <Text style={styles.mainPrice}>{formatPrice(pricePerTicket)}</Text>
                         <Text style={styles.capacityText}>Kapasitas: {event.kapasitas} orang</Text>
                     </LinearGradient>
                 </View>
@@ -501,12 +597,12 @@ const EventDetailScreen: React.FC<EventDetailScreenProps> = ({ navigation, route
                                     <Text style={styles.quantityButtonText}>−</Text>
                                 </LinearGradient>
                             </TouchableOpacity>
-                            
+
                             <View style={styles.quantityDisplay}>
                                 <Text style={styles.quantityNumber}>{quantity}</Text>
                                 <Text style={styles.quantityLabel}>tiket</Text>
                             </View>
-                            
+
                             <TouchableOpacity
                                 style={styles.quantityButton}
                                 onPress={() => setQuantity(quantity + 1)}
@@ -536,10 +632,10 @@ const EventDetailScreen: React.FC<EventDetailScreenProps> = ({ navigation, route
                             <Text style={styles.priceLabel}>Total Pembayaran</Text>
                             <Text style={styles.totalPrice}>{formatPrice(totalPrice)}</Text>
                             <Text style={styles.priceNote}>
-                                {quantity} tiket × {formatPrice(event.harga_tiket)}
+                                {quantity} tiket × {formatPrice(pricePerTicket)}
                             </Text>
                         </View>
-                        
+
                         {/* Order Button */}
                         <TouchableOpacity
                             style={[
@@ -551,7 +647,7 @@ const EventDetailScreen: React.FC<EventDetailScreenProps> = ({ navigation, route
                         >
                             <LinearGradient
                                 colors={
-                                    event.status !== 'open' 
+                                    event.status !== 'open'
                                         ? ['#ccc', '#999']
                                         : ['#667eea', '#764ba2']
                                 }
@@ -564,8 +660,8 @@ const EventDetailScreen: React.FC<EventDetailScreenProps> = ({ navigation, route
                                     </View>
                                 ) : (
                                     <Text style={styles.orderButtonText}>
-                                        {event.status === 'open' ? '🎫 Pesan Tiket' : 
-                                         event.status === 'closed' ? 'Tutup' : 'Tidak Tersedia'}
+                                        {event.status === 'open' ? '🎫 Pesan Tiket' :
+                                            event.status === 'closed' ? 'Tutup' : 'Tidak Tersedia'}
                                     </Text>
                                 )}
                             </LinearGradient>
@@ -580,7 +676,7 @@ const EventDetailScreen: React.FC<EventDetailScreenProps> = ({ navigation, route
                 onClose={() => setShowConfirmationModal(false)}
                 onConfirm={confirmBooking}
                 event={event}
-                selectedTicket={null}
+                selectedTicket={selectedKategori}
                 quantity={quantity}
                 loading={booking}
             />
@@ -826,6 +922,107 @@ const styles = StyleSheet.create({
         color: '#666',
         lineHeight: 24,
     },
+    categorySection: {
+        marginHorizontal: 20,
+        marginTop: 24,
+    },
+    categoryContainer: {
+        gap: 12,
+    },
+    categoryCard: {
+        borderRadius: 16,
+        overflow: 'hidden',
+        backgroundColor: '#fff',
+        borderWidth: 2,
+        borderColor: '#f0f0f0',
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.05,
+        shadowRadius: 8,
+        elevation: 2,
+    },
+    categoryCardSelected: {
+        borderColor: '#667eea',
+        shadowColor: '#667eea',
+        shadowOpacity: 0.3,
+        elevation: 5,
+    },
+    categoryCardGradient: {
+        padding: 16,
+    },
+    categoryCardContent: {
+        padding: 16,
+    },
+    categoryHeader: {
+        marginBottom: 12,
+    },
+    categoryTitleRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginBottom: 8,
+    },
+    categoryName: {
+        fontSize: 18,
+        fontWeight: 'bold',
+        color: '#333',
+        marginBottom: 8,
+    },
+    categoryNameSelected: {
+        fontSize: 18,
+        fontWeight: 'bold',
+        color: '#fff',
+        flex: 1,
+    },
+    selectedBadge: {
+        width: 28,
+        height: 28,
+        borderRadius: 14,
+        backgroundColor: 'rgba(255,255,255,0.3)',
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginLeft: 8,
+    },
+    selectedBadgeText: {
+        fontSize: 16,
+        color: '#fff',
+        fontWeight: 'bold',
+    },
+    categoryPrice: {
+        fontSize: 20,
+        fontWeight: 'bold',
+        color: '#667eea',
+    },
+    categoryPriceSelected: {
+        fontSize: 20,
+        fontWeight: 'bold',
+        color: '#fff',
+    },
+    categoryInfo: {
+        gap: 6,
+    },
+    categoryQuota: {
+        fontSize: 13,
+        color: '#666',
+        fontWeight: '500',
+    },
+    categoryQuotaSelected: {
+        fontSize: 13,
+        color: 'rgba(255,255,255,0.9)',
+        fontWeight: '500',
+    },
+    categoryBenefit: {
+        fontSize: 13,
+        color: '#999',
+        fontStyle: 'italic',
+        lineHeight: 18,
+    },
+    categoryBenefitSelected: {
+        fontSize: 13,
+        color: 'rgba(255,255,255,0.85)',
+        fontStyle: 'italic',
+        lineHeight: 18,
+    },
     priceSection: {
         marginHorizontal: 20,
         marginTop: 24,
@@ -839,6 +1036,14 @@ const styles = StyleSheet.create({
         shadowOpacity: 0.3,
         shadowRadius: 8,
         elevation: 6,
+    },
+    kategoriLabel: {
+        fontSize: 14,
+        color: 'rgba(255,255,255,0.9)',
+        textAlign: 'center',
+        marginBottom: 4,
+        textTransform: 'uppercase',
+        letterSpacing: 0.5,
     },
     mainPrice: {
         fontSize: 32,
